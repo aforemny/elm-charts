@@ -35,46 +35,19 @@ main =
 init : Flags -> ( Model, Cmd Msg )
 init _ =
     ( { data = Nothing }
-    , Task.attempt DataReceived fetchData
+    , fetchData
     )
 
 
-fetchData : Task Http.Error (List Float)
+fetchData : Cmd Msg
 fetchData =
     let
         decoder =
             Decode.list Decode.float
     in
-    Http.task
-        { body = Http.emptyBody
-        , headers = []
-        , method = "GET"
-        , resolver =
-            Http.stringResolver
-                (\resp ->
-                    case resp of
-                        Http.BadUrl_ err ->
-                            Err (Http.BadUrl err)
-
-                        Http.Timeout_ ->
-                            Err Http.Timeout
-
-                        Http.NetworkError_ ->
-                            Err Http.NetworkError
-
-                        Http.BadStatus_ status _ ->
-                            Err (Http.BadStatus status.statusCode)
-
-                        Http.GoodStatus_ _ string ->
-                            case Decode.decodeString decoder string of
-                                Ok x ->
-                                    Ok x
-
-                                Err decodeError ->
-                                    Err (Http.BadBody (Decode.errorToString decodeError))
-                )
-        , timeout = Nothing
-        , url = "http://localhost:8000/src/data.json"
+    Http.get
+        { url = "http://localhost:8000/src/data.json"
+        , expect = Http.expectJson DataReceived decoder
         }
 
 
